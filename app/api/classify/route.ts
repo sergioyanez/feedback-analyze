@@ -1,3 +1,4 @@
+import { auth } from "@clerk/nextjs/server";
 import { classifyFeedback } from "@/lib/classify";
 import {
   MAX_ITEMS,
@@ -23,6 +24,16 @@ function errorResponse(code: ClassifyErrorCode, message: string): Response {
 }
 
 export async function POST(request: Request): Promise<Response> {
+  // Defense-in-depth alongside proxy.ts: reject unauthenticated callers with a
+  // JSON 401 before touching the request body or the Claude API.
+  const { userId } = await auth();
+  if (!userId) {
+    return Response.json(
+      { error: { code: "unauthorized", message: "Iniciá sesión para clasificar feedback." } },
+      { status: 401 },
+    );
+  }
+
   let payload: unknown;
   try {
     payload = await request.json();
